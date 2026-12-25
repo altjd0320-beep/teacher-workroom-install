@@ -12,7 +12,7 @@ h1{font-size:22px;line-height:1.4;margin:0}.head p{margin:4px 0 0;color:#6b7280;
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;margin-top:10px;border:1px solid #191919;border-radius:8px;background:#191919;color:#fff;font-family:inherit;font-size:16px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer}
 .btn.line{background:#fff;color:#191919;border-color:#e5e7eb}
 section{margin-top:16px;padding:18px;background:#fff;border:1px solid #e5e7eb;border-radius:8px}
-h2{font-size:16px;margin:0 0 8px}ol,ul{margin:0;padding-left:20px}li+li{margin-top:6px}section p{margin:0}.note{color:#6b7280;font-size:14px}#msg{margin:12px 2px 0;text-align:center}.btn:disabled{background:#6b7280;border-color:#6b7280;cursor:default}
+h2{font-size:16px;margin:0 0 8px}ol,ul{margin:0;padding-left:20px}li+li{margin-top:6px}section p{margin:0}.note{color:#6b7280;font-size:14px}#msg{margin:12px 2px 0;text-align:center}#shell{position:fixed;inset:0;background:#fff}#shell iframe{width:100%;height:100%;border:0;display:block}#cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#fff;text-align:center}#cover img{width:84px;height:84px;border-radius:18px;margin-bottom:14px}#cover p{margin:0;color:#6b7280;font-size:15px}#login{width:100%;max-width:380px;margin-top:14px}.btn:disabled{background:#6b7280;border-color:#6b7280;cursor:default}
 </style></head><body><main>
 <div class="head"><img src="icon-192.png" alt=""><h1>특쌤노트</h1><p id="sub">휴대폰에 설치하고 바로 여세요</p></div>
 <button class="btn" id="install" type="button" hidden>설치</button>
@@ -22,7 +22,9 @@ h2{font-size:16px;margin:0 0 8px}ol,ul{margin:0;padding-left:20px}li+li{margin-t
 <section id="ios" hidden><h2>아이폰에 설치하기</h2><ol><li>사파리의 공유 버튼을 누릅니다.</li><li>홈 화면에 추가를 누릅니다.</li><li>오른쪽 위 추가를 누릅니다.</li></ol></section>
 <section id="etc" hidden><h2>버튼으로 안 되면</h2><ol><li>크롬에서 이 페이지를 엽니다.</li><li>오른쪽 위 점 세 개를 누릅니다.</li><li>홈 화면에 추가를 누르고 설치를 고릅니다.</li></ol></section>
 <section><h2>알아 두세요</h2><ul class="note"><li>등록된 구글 계정만 쓸 수 있습니다.</li><li>기록은 이 페이지가 아니라 내 구글 드라이브에 저장됩니다.</li></ul></section>
-</main><script>
+</main>
+<div id="shell" hidden><iframe id="app" title="특쌤노트" allow="clipboard-read; clipboard-write; fullscreen"></iframe><div id="cover"><img src="icon-192.png" alt=""><p id="coverMsg">여는 중…</p><div id="login" hidden><button class="btn" id="google" type="button">구글 화면에서 열기</button><button class="btn line" id="again" type="button">다시 열기</button></div></div></div>
+<script>
 const APP='https://script.google.com/macros/s/AKfycbweWcdj7J4eKtkiDpaKf9jaYVBdBmXZooEi1ORdVruWme8MrIGoDpf3H9Pou_b49Y1s9Q/exec';
 const $=id=>document.getElementById(id),ua=navigator.userAgent;
 const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -33,7 +35,14 @@ let ask=null,wait=0;$('open').href=APP;
 function say(t){$('msg').textContent=t;$('msg').hidden=!t}
 function btn(t,off){$('install').textContent=t;$('install').disabled=!!off}
 function ready(){$('sub').textContent='열기를 누르면 앱이 열립니다';$('open').textContent='열기';$('open').classList.remove('line')}
-if(installed){ready();let seen=false;try{seen=!!sessionStorage.getItem('opened');sessionStorage.setItem('opened','1')}catch(e){}if(!seen)location.href=APP}
+// 설치한 갤럭시 앱: 주소 줄 없이 앱을 안에서 연다. 앱이 보내는 신호가 없으면 로그인 안내를 보여 준다
+let slow=0;
+function openShell(){document.querySelector('main').hidden=true;$('shell').hidden=false;$('cover').hidden=false;$('login').hidden=true;$('coverMsg').textContent='여는 중…';clearTimeout(slow);slow=setTimeout(needLogin,25000);$('app').onload=()=>{clearTimeout(slow);slow=setTimeout(needLogin,6000)};$('app').src=APP+'?shell=1'}
+function needLogin(){$('coverMsg').textContent='구글 로그인이나 권한 확인이 필요할 수 있습니다. 구글 화면에서 앱이 열리면 이 앱을 닫았다가 다시 열어 주세요.';$('login').hidden=false}
+addEventListener('message',e=>{if(e.data==='teuk-ready'&&/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)){clearTimeout(slow);$('app').onload=null;$('cover').hidden=true}});
+$('google').addEventListener('click',()=>{location.href=APP});$('again').addEventListener('click',openShell);
+if(installed&&!ios)openShell();
+else if(installed){ready();let seen=false;try{seen=!!sessionStorage.getItem('opened');sessionStorage.setItem('opened','1')}catch(e){}if(!seen)location.href=APP}
 else if(inApp)$('talk').hidden=false;
 else if(ios)$('ios').hidden=false;
 else{$('etc').hidden=false;$('install').hidden=samsung}
