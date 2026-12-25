@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>특쌤노트</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="특쌤노트">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f7f7f8;color:#191919;font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+main{max-width:420px;margin:0 auto;padding:40px 20px}
+.head{text-align:center;margin-bottom:24px}.head img{width:84px;height:84px;border-radius:18px;display:block;margin:0 auto 14px}
+h1{font-size:22px;line-height:1.4;margin:0}.head p{margin:4px 0 0;color:#6b7280;font-size:15px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;margin-top:10px;border:1px solid #191919;border-radius:8px;background:#191919;color:#fff;font-family:inherit;font-size:16px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer}
+.btn.line{background:#fff;color:#191919;border-color:#e5e7eb}
+section{margin-top:16px;padding:18px;background:#fff;border:1px solid #e5e7eb;border-radius:8px}
+h2{font-size:16px;margin:0 0 8px}ol,ul{margin:0;padding-left:20px}li+li{margin-top:6px}section p{margin:0}.note{color:#6b7280;font-size:14px}#msg{margin:12px 2px 0;text-align:center}.btn:disabled{background:#6b7280;border-color:#6b7280;cursor:default}
+</style></head><body><main>
+<div class="head"><img src="icon-192.png" alt=""><h1>특쌤노트</h1><p id="sub">휴대폰에 설치하고 바로 여세요</p></div>
+<button class="btn" id="install" type="button" hidden>설치</button>
+<a class="btn line" id="open" href="#">설치하지 않고 열기</a>
+<p class="note" id="msg" role="status" hidden></p>
+<section id="talk" hidden><h2>크롬이나 사파리에서 열어 주세요</h2><p>지금 화면에서는 설치와 구글 로그인이 되지 않을 수 있습니다. 메뉴에서 다른 브라우저로 열기를 눌러 주세요.</p></section>
+<section id="ios" hidden><h2>아이폰에 설치하기</h2><ol><li>사파리의 공유 버튼을 누릅니다.</li><li>홈 화면에 추가를 누릅니다.</li><li>오른쪽 위 추가를 누릅니다.</li></ol></section>
+<section id="etc" hidden><h2>버튼으로 안 되면</h2><ol><li>크롬에서 이 페이지를 엽니다.</li><li>오른쪽 위 점 세 개를 누릅니다.</li><li>홈 화면에 추가를 누르고 설치를 고릅니다.</li></ol></section>
+<section><h2>알아 두세요</h2><ul class="note"><li>등록된 구글 계정만 쓸 수 있습니다.</li><li>기록은 이 페이지가 아니라 내 구글 드라이브에 저장됩니다.</li></ul></section>
+</main><script>
+const APP='https://script.google.com/macros/s/AKfycbweWcdj7J4eKtkiDpaKf9jaYVBdBmXZooEi1ORdVruWme8MrIGoDpf3H9Pou_b49Y1s9Q/exec';
+const $=id=>document.getElementById(id),ua=navigator.userAgent;
+const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const inApp=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(ua);
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const samsung=/SamsungBrowser/.test(ua);
+let ask=null,wait=0;$('open').href=APP;
+function say(t){$('msg').textContent=t;$('msg').hidden=!t}
+function btn(t,off){$('install').textContent=t;$('install').disabled=!!off}
+function ready(){$('sub').textContent='열기를 누르면 앱이 열립니다';$('open').textContent='열기';$('open').classList.remove('line')}
+if(installed){ready();let seen=false;try{seen=!!sessionStorage.getItem('opened');sessionStorage.setItem('opened','1')}catch(e){}if(!seen)location.href=APP}
+else if(inApp)$('talk').hidden=false;
+else if(ios)$('ios').hidden=false;
+else{$('etc').hidden=false;$('install').hidden=samsung}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(installed)return;ask=e;$('install').hidden=false;btn('설치');if(wait){clearTimeout(wait);wait=0;say('준비됐습니다. 설치를 눌러 주세요.')}});
+$('install').addEventListener('click',async()=>{
+ if(!ask){btn('설치 준비 중…',true);say('처음에는 30초쯤 걸릴 수 있습니다. 이 화면을 그대로 두세요.');wait=setTimeout(()=>{wait=0;btn('설치');say('설치 창을 열지 못했습니다. 이미 설치했다면 홈 화면의 아이콘으로 여세요. 아니면 아래 방법으로 설치해 주세요.')},45000);return}
+ const p=ask;ask=null;p.prompt();const r=await p.userChoice;if(r.outcome==='accepted'){btn('설치하는 중…',true);say('잠시 뒤 홈 화면이나 앱 목록에 아이콘이 생깁니다.')}else say('설치를 취소했습니다.')});
+addEventListener('appinstalled',()=>{$('install').hidden=$('etc').hidden=true;say('');$('sub').textContent='설치했습니다. 홈 화면의 아이콘으로 여세요'});
+</script></body></html>
