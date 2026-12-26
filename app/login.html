@@ -11,12 +11,12 @@
 </head>
 <body>
 <h1 style="font-size:20px;margin:0 0 8px">특쌤노트</h1>
-<p>로그인 답을 앱에 전했습니다. 이 창은 닫아도 됩니다.</p>
+<p>구글의 답을 앱에 전했습니다. 이 창은 닫아도 됩니다.</p>
 <script>
 // 구글이 주소 뒤에 붙여 준 답을 앱 화면에 넘기고 주소에서 바로 지운다
-const p=new URLSearchParams(location.hash.slice(1));
+const p=new URLSearchParams(location.hash.slice(1)+'&'+location.search.slice(1));
 history.replaceState(null,'',location.pathname);
-if(p.get('state')){new BroadcastChannel('teuk_login').postMessage({state:p.get('state'),token:p.get('access_token'),scope:p.get('scope')||'',life:Number(p.get('expires_in'))||0,error:p.get('error')});setTimeout(()=>window.close(),400)}
+if(p.get('state')){new BroadcastChannel('teuk_login').postMessage({state:p.get('state'),token:p.get('access_token'),scope:p.get('scope')||'',life:Number(p.get('expires_in'))||0,error:p.get('error'),picked:!!p.get('picked_file_ids')});setTimeout(()=>window.close(),400)}
 </script>
 </body>
 </html>
