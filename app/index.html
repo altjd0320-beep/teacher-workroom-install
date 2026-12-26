@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><link rel="preconnect" href="https://www.googleapis.com" crossorigin><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval';style-src 'unsafe-inline';font-src 'self';img-src data: blob:;connect-src 'self' blob: https://www.googleapis.com;form-action 'none'"><title>특쌤노트</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><script>const TK_VER="0.98";
+<!DOCTYPE html><html lang="ko"><head><link rel="preconnect" href="https://www.googleapis.com" crossorigin><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval';style-src 'unsafe-inline';font-src 'self';img-src data: blob:;connect-src 'self' blob: https://www.googleapis.com;form-action 'none'"><title>특쌤노트</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><script>const TK_VER="0.99";
 const TK_WEB="419561489696-6cfbnqg005alpfd6qi4m3qmou5hifhc3.apps.googleusercontent.com";
 /* 컴퓨터 브라우저에서 쓸 때의 구글 로그인. 로그인 창은 구글이 띄우고, 비밀번호는 앱이 보지 못한다.
    한 시간짜리 열쇠와 계정 이름만 이 탭에 두고, 탭을 닫으면 사라진다. 유아 기록은 컴퓨터에 저장하지 않는다 */
@@ -8,13 +8,14 @@ var Native=(()=>{const get=k=>{try{return sessionStorage.getItem('teuk_'+k)||''}
 let want='',done=null,fresh=0;const box=new BroadcastChannel('teuk_login'),SCOPE='https://www.googleapis.com/auth/drive.file';
 box.onmessage=e=>{const m=e.data;if(!m||!want||m.state!==want)return;const f=done;want='';done=null;f(m)};
 /* 구글 창에서 받은 답이 내가 부른 것인지(state), 드라이브를 허용했는지(scope), 어느 계정인지 확인한 뒤에만 쓴다 */
-function ask(pick,f,files){want=crypto.randomUUID();done=async m=>{if(files&&!m.error&&!m.token&&m.picked)return f(null,'again');if(m.error||!m.token)return f(null,m.error==='access_denied'?'cancel':'error');if(!m.scope.split(' ').includes(SCOPE))return f(null,'consent');
+function ask(pick,f,files){want=crypto.randomUUID()+(files?'~'+TK_WEB.split('-')[0]+'~'+files.join('.'):'');done=async m=>{if(m.error||!m.token)return f(null,m.error==='access_denied'?files?'nopick':'cancel':m.error==='picker'?'picker':'error');if(!m.scope.split(' ').includes(SCOPE))return f(null,'consent');
   let mail='';try{const r=await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+m.token}});if(!r.ok)return f(null,'error');mail=(await r.json()).user.emailAddress}catch(e){return f(null,'net')}
   if(!pick&&get('acc')&&mail.toLowerCase()!==get('acc').toLowerCase())return f(null,'account');
   put('acc',mail);put('tok',m.token);put('till',String(Date.now()+(m.life-60)*1000));fresh=Date.now();f(m.token,null,m.picked||'')};
- const q=new URLSearchParams({client_id:TK_WEB,redirect_uri:location.origin+location.pathname.replace(/[^/]*$/,'')+'login.html',response_type:'token',scope:SCOPE,state:want});if(files){q.set('prompt','consent');q.set('trigger_onepick','true');if(files.length!==1)q.set('allow_multiple','true');files.length?q.set('file_ids',files.join(',')):q.set('mimetypes','application/json')}else if(pick)q.set('prompt','select_account');if(!pick&&get('acc'))q.set('login_hint',get('acc'));
- if(!window.open('https://accounts.google.com/o/oauth2/v2/auth?'+q,'teuk_login','popup,width=500,height=680')){want='';done=null;f(null,'popup')}}
-return{pickFiles(files,f){ask(false,f,files)},account:()=>get('acc'),live:()=>!!get('tok')&&Date.now()<+get('till'),
+ const q=new URLSearchParams({client_id:TK_WEB,redirect_uri:location.origin+location.pathname.replace(/[^/]*$/,'')+'login.html',response_type:'token',scope:SCOPE,state:want});if(pick)q.set('prompt','select_account');if(!pick&&get('acc'))q.set('login_hint',get('acc'));
+ if(!window.open('https://accounts.google.com/o/oauth2/v2/auth?'+q,'teuk_login',files?'popup,width=820,height=720':'popup,width=500,height=680')){want='';done=null;f(null,'popup')}}
+/* any: 다른 계정으로 수락해도 된다(초대 주소로 막 들어왔을 때) */
+return{pickFiles(files,f,any){ask(!!any,f,files)},account:()=>get('acc'),live:()=>!!get('tok')&&Date.now()<+get('till'),
 pick(){ask(true,(t,e)=>e?tkPicked(null,e):tkPicked(get('acc')))},
 token(must,old){if(old&&old===get('tok'))put('tok','');const t=get('tok'),ok=t&&Date.now()<+get('till');
  if(ok&&(!must||Date.now()-fresh<60000))return setTimeout(()=>tkToken(t,null));if(!must)return setTimeout(()=>tkToken(null,'consent'));ask(false,(t,e)=>tkToken(t,e))},
@@ -161,7 +162,7 @@ return{load(){let bad=false;for(const t of [Native.load(SPACE_),Native.loadOld(S
  if(bad&&!TK_DRIVE)stop();return null},// 구글에 연결했으면 드라이브에서 다시 받는다
 save(d,x,t){if(!Native.save(SPACE_,t||JSON.stringify({teuk:1,db:d,meta:x})))throw Error('휴대폰에 저장하지 못했습니다. 남은 용량을 확인해 주세요.')},meta:()=>meta,
 putBlob(k,t){if(!Native.putBlob(SPACE_,k,t))throw Error('휴대폰에 저장하지 못했습니다. 남은 용량을 확인해 주세요.')},getBlob(k){const t=Native.getBlob(SPACE_,k);return t?t.slice(1):undefined}}})();
-const TK_WHY={popup:'로그인 창이 막혔습니다. 주소창 옆에서 팝업을 허용하고 다시 눌러 주세요.',account:'지금 쓰던 계정과 다른 계정입니다. 쓰던 계정으로 다시 로그인하거나, 다른 구글 계정으로 바꾸기를 눌러 주세요.',net:'인터넷 연결을 확인해 주세요.',cancel:'구글 연결을 취소했습니다.',consent:'구글 연결을 다시 허용해 주세요.',unregistered:'아직 구글에 등록되지 않은 앱입니다. 앱 등록을 먼저 마쳐야 합니다.',error:'구글 계정에 연결하지 못했습니다.'};
+const TK_WHY={popup:'로그인 창이 막혔습니다. 주소창 옆에서 팝업을 허용하고 다시 눌러 주세요.',account:'지금 쓰던 계정과 다른 계정입니다. 쓰던 계정으로 다시 로그인하거나, 다른 구글 계정으로 바꾸기를 눌러 주세요.',net:'인터넷 연결을 확인해 주세요.',cancel:'구글 연결을 취소했습니다.',nopick:'파일을 고르지 않았습니다. 다시 누르고, 나온 파일을 선택해 주세요.',picker:'구글의 파일 고르기 창을 열지 못했습니다. 크롬이나 엣지에서 다시 해 주세요.',consent:'구글 연결을 다시 허용해 주세요.',unregistered:'아직 구글에 등록되지 않은 앱입니다. 앱 등록을 먼저 마쳐야 합니다.',error:'구글 계정에 연결하지 못했습니다.'};
 window.tkToken=(t,err)=>{const w=TK.wait;TK.wait=null;if(!w)return;if(t){TK.tok={t,at:Date.now()};w.ok(t)}else{if(!w.ask&&err!=='net')tkCover(TK_WHY[err]||TK_WHY.error);w.no(Object.assign(Error(TK_WHY[err]||TK_WHY.error),{net:err==='net',why:err}))}};
 function tkGet(ask,again){if(!again&&TK.tok&&Date.now()-TK.tok.at<27e5)return Promise.resolve(TK.tok.t);if(TK.wait)return TK.wait.p;const w={ask};w.p=new Promise((a,b)=>{w.ok=a;w.no=b});TK.wait=w;const old=again&&TK.tok?TK.tok.t:'';TK.tok=null;Native.token(!!ask,old);return w.p}
 /* 저장한 곳과 마지막으로 드라이브에 저장한 시각 */
@@ -356,7 +357,7 @@ const TK_HOME='https://altjd0320-beep.github.io/teacher-workroom-install/app/';
 function shareDrive(g,fns,sync,me,run,make){
 const {ask,part,API,UP,dir}=sync.raw,J={'Content-Type':'application/json'},OWN=/^(teamNext|teamDrop|syncShares)$/,CLASS=/^(loadBehavior|loadIepData|saveIepData|saveBehavior|deleteBehavior|restoreBehavior|markTrials|markLife|deleteLifeKid|savePhoto|loadPhoto|dropPhotos)$/;
 const NAME={class:'특쌤노트 함께 쓰기 초대 (이 파일을 선택해 주세요).json',cpics:'특쌤노트 함께 쓰기 사진.json'},OLD=['give','take','gpics','tpics'],MINE_ONLY=['memos','sites','contacts'],MAX_PICS=60;
-const out={links:{},classes:[],on:'',owner:'',noPics:'',ready:false},say=t=>{if(window.tkSay)tkSay(t)};
+const out={links:{},joined:{},classes:[],on:'',owner:'',noPics:'',ready:false},say=t=>{if(window.tkSay)tkSay(t)};
 const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),x=>x.toString(16).padStart(2,'0')).join('').slice(0,32),whoIs=e=>hash('teuk|'+e.toLowerCase()),tag=w=>'g'+w.slice(0,6);
 const left=v=>{try{v===undefined||(v?localStorage.setItem('teuk_give','1'):localStorage.removeItem('teuk_give'));return localStorage.getItem('teuk_give')==='1'}catch(e){return false}};
 async function list(q){const all=[];let page='';do{const r=await ask(API+'?'+new URLSearchParams({q,fields:'nextPageToken,files(id,name,md5Checksum,modifiedTime,appProperties,owners(emailAddress))',pageSize:'100',...(page?{pageToken:page}:{})}),{ms:15000});all.push(...r.files);page=r.nextPageToken}while(page);return all}
@@ -373,7 +374,7 @@ const user=()=>g.DB.user||{},team=()=>{try{const v=JSON.parse(user().SHARE_TEAM|
 const exact=async f=>({...f,...await ask(API+'/'+f.id+'?fields=md5Checksum,modifiedTime,appProperties',{ms:15000})});
 async function mine(){const l=await list("trashed=false and 'me' in owners and ("+[...Object.keys(NAME),...OLD].map(k=>"appProperties has { key='teuk' and value='"+k+"' }").join(' or ')+")"),by={};for(const f of l)(by[f.appProperties.who]||={})[f.appProperties.teuk]=f.appProperties.teuk==='class'?await exact(f):f;return by}
 /* 방과후 선생님이 쓴 줄을 우리 반 자료에 넣는다. 앞서 받은 것보다 옛 칸이면 넣지 않는다 */
-async function pull(have){let n=0;for(const e of team()){const w=await whoIs(e),f=(have[w]||{}).class,v=f&&await read(f,'class'),t=v&&v.take;if(!t||!t.rows||!(t.seq>Number(user()['TK_T_'+tag(w)]||0)))continue;n+=await run('tkTakeIn',[tag(w),t.rows,t.seq,t.gone||{}])}
+async function pull(have){let n=0;for(const e of team()){const w=await whoIs(e),f=(have[w]||{}).class,v=f&&await read(f,'class'),t=v&&v.take;if(v&&out.joined[e]!==!!t){out.joined[e]=!!t;setTimeout(()=>window.tmIdle&&tmIdle())}if(!t||!t.rows||!(t.seq>Number(user()['TK_T_'+tag(w)]||0)))continue;n+=await run('tkTakeIn',[tag(w),t.rows,t.seq,t.gone||{}])}
  const need=(await run('tkPhotoNeed',[])).photos.filter(id=>/^g[0-9a-f]{6}-/.test(id));if(need.length)for(const e of team()){const w=await whoIs(e),f=(have[w]||{}).cpics,ids=need.filter(id=>id.startsWith(tag(w)+'-'));if(!f||!ids.length)continue;const p=((await read(f,'cpics'))||{}).t||{};for(let i=0;i<ids.length;i+=5){const l=ids.slice(i,i+5).filter(id=>typeof p[id]==='string').map(id=>({id,data:p[id]}));if(l.length)await run('tkPhotoPut',[l])}}
  return n}
 /* 정한 사람만 남긴다. 다른 사람이나 링크 공유가 들어가 있으면 뺀다 */
@@ -385,7 +386,7 @@ async function born(f,kind,email,who,body){if(!f)f=await ask(UP+'?uploadType=mul
 async function publish(have){let data;for(let i=0;;i++){data=team().length?await run('tkClassData',[]):null;if(await sync.latest())break;if(i>2)throw Error('다른 기기에서 저장하고 있습니다. 잠시 뒤 다시 합니다.');await sync.renew()}
  have||=await mine();const keep=new Set(),now=()=>new Date(Date.now()+324e5).toISOString().slice(0,16).replace('T',' ');let bad=null;
  for(const e of team()){const w=await whoIs(e),h=have[w]||{};keep.add(w);try{const p=await born(h.cpics,'cpics',e,w,{teuk:'cpics',v:3,g:{},t:{}}),sig=await hash(JSON.stringify([p.id,data])),mineIn=v=>({...v,to:w,pics:p.id,at:now(),giveSeq:Date.now(),giveSig:sig,give:data}),f=await born(h.class,'class',e,w,h.class?null:mineIn({teuk:'class',v:3}));
-   if(h.class&&(await read(f,'class'))?.giveSig!==sig)await edit(f.id,'class',v=>v.giveSig===sig?null:mineIn(v));out.links[e]=f.id;for(const k of OLD)if(h[k])await drop(h[k])}catch(x){bad||=x}}
+   if(h.class&&(await read(f,'class'))?.giveSig!==sig)await edit(f.id,'class',v=>v.giveSig===sig?null:mineIn(v));out.links[e]=f.id;if(!h.class){out.joined[e]=false;setTimeout(()=>window.tmIdle&&tmIdle())}for(const k of OLD)if(h[k])await drop(h[k])}catch(x){bad||=x}}
  for(const w in have)if(!keep.has(w))for(const f of Object.values(have[w]))try{await drop(f)}catch(x){bad||=x}
  for(const e in out.links)if(!team().includes(e))delete out.links[e];
  if(bad)throw bad;left(false)}
@@ -418,7 +419,7 @@ const same=(a,b)=>JSON.stringify([a.rows,a.gone])===JSON.stringify([b.rows,b.gon
 /* 내가 쓴 줄은 내 자료 파일에 있는 것이 진짜다. 초대 파일의 내 칸이 다르면 다시 올린다 */
 async function open(x){my=x.my;let take=await run('tkMine',[x.id]);const there=x.v.take;if(!take.n&&there&&there.rows&&Object.values(there.rows).some(l=>l.length))take=await run('tkMineAdd',[x.id,Object.entries(there.rows).flatMap(([k,l])=>l.map(r=>[k,r])),[]]);
  my=x.my;const old=cls&&cls.id===x.id?cls:null,newer=!old||x.v.giveSeq>=old.giveSeq;cls={id:x.id,owner:x.owner,give:newer?x.v.give:old.give,giveSeq:newer?x.v.giveSeq:old.giveSeq,pics:x.pics,canPics:x.canPics,take,held:old?old.held:[],f:old&&old.f};build();keepCopy();out.noPics=x.canPics?'':x.pics;
- if(there?!same({rows:there.rows,gone:there.gone||{}},take):take.n)push().catch(()=>{});sendPics().catch(()=>{})}
+ /* 아직 쓴 것이 없어도 빈 칸을 올려 수락했다고 알린다 */if(!there||!same({rows:there.rows,gone:there.gone||{}},take))push().catch(()=>{});sendPics().catch(()=>{})}
 const push=()=>edit(cls.id,'class',v=>v.take&&same({rows:v.take.rows,gone:v.take.gone||{}},cls.take)?null:{...v,take:{rows:cls.take.rows,gone:cls.take.gone,seq:Math.max(Date.now(),(v.take?.seq||0)+1)}});
 async function choose(force){const p=pickOf();if(cls&&cls.id===p&&!force)return true;if(!p){cls=null;out.on='';out.ready=true;return false}
  if(!cls&&!force){const c=copyOf(p);if(c){my=c.my||tag(await whoIs(me));cls={...c,take:await run('tkMine',[p]),held:[]};out.on=c.id;out.owner=c.owner;out.classes=[{id:c.id,owner:c.owner}];out.ready=true;build();setTimeout(refresh,300);return true}}
@@ -463,7 +464,7 @@ let SHARE_=null;
 const tkLink=e=>{const v=SHARE_&&SHARE_.links[e];return v?TK_HOME+'#pick='+v:''};
 async function tkCopy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';(document.querySelector('dialog[open]')||document.body).append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();return ok}}
 async function tkInvite(e){let u=tkLink(e);if(!u){tkSay('초대 주소를 준비하는 중입니다…');try{await iepCall('syncShares')}catch(x){return tkSay('초대 주소를 만들지 못했습니다. '+bhError(x))}u=tkLink(e)}if(!u)return tkSay('초대 주소를 준비하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');tkSay(await tkCopy('특쌤노트 함께 쓰기 초대입니다. 아래 주소를 열고 초대 수락하기를 눌러 주세요. 알려 주신 구글 계정으로 로그인한 뒤, 나오는 파일 하나를 선택하면 끝납니다. 처음 한 번만 하면 됩니다.\n'+u)?'초대 글을 복사했습니다. 방과후 선생님께 붙여 넣어 보내 주세요.':'복사하지 못했습니다. 다시 눌러 주세요.')}
-const tkInviteBtn=e=>'<button type="button" class="soft" data-mail="'+esc(e)+'" onclick="tkInvite(this.dataset.mail)">초대 글 복사</button>';
+const tkInviteBtn=e=>{const j=SHARE_&&SHARE_.joined[e];return (j===undefined?'':'<small class="muted">'+(j?'수락함':'아직 수락 전')+'</small>')+'<button type="button" class="soft" data-mail="'+esc(e)+'" onclick="tkInvite(this.dataset.mail)">초대 글 복사</button>'};
 /* 방과후 선생님: 초대받은 반을 고르는 칸 */
 const tkCl={look:false,say:''};
 function tkClassSection(){if(!TK_DRIVE||!SHARE_)return '';if(!tkCl.look){tkCl.look=true;setTimeout(async()=>{try{await SHARE_.find()}catch(e){}tkClassDraw()},300)}const l=SHARE_.classes,now=SHARE_.pickOf(),b=(id,t)=>'<button type="button" class="soft '+(id===now?'primary':'')+'" aria-pressed="'+(id===now)+'" onclick="tkClassGo(\''+esc(id)+'\')">'+t+'</button>';
@@ -473,17 +474,20 @@ async function tkClassGo(id){if(id===SHARE_.pickOf())return;tkCl.say='바꾸는 
 /* 구글의 파일 고르기 창은 브라우저에서만 열린다. 휴대폰 앱에서는 브라우저로 컴퓨터용 화면을 열어 고른다. 고른 뒤에는 앱에서도 보인다 */
 function tkPick(ids){if(!ON_WEB){location.href=TK_HOME+'#pick'+(ids&&ids.length?'='+ids.join('.'):'');return}
  const say=t=>{const e=document.getElementById('tkSaid');e?e.textContent=t:tkSay(t)};say('구글 화면을 여는 중…');
- Native.pickFiles(ids||[],(t,err,picked)=>{if(!t)return say(err==='again'?'수락했습니다. 이제 다음에 하기를 누르고 구글 계정으로 로그인해 주세요.':TK_WHY[err]||TK_WHY.error);TK.tok={t,at:Date.now()};try{sessionStorage.setItem('teuk_page','behavior');sessionStorage.setItem('teuk_new',[...new Set([...(picked||'').split(','),...(ids||[])])].filter(x=>/^[\w-]{10,100}$/.test(x)).join(',')||'-');sessionStorage.removeItem('teuk_pick')}catch(e){}location.reload()})}
+ let any=false;try{any=!!sessionStorage.getItem('teuk_pick')}catch(e){}
+ Native.pickFiles(ids||[],(t,err,picked)=>{if(!t)return say(TK_WHY[err]||TK_WHY.error);TK.tok={t,at:Date.now()};try{sessionStorage.setItem('teuk_page','behavior');sessionStorage.setItem('teuk_new',[...new Set([...(picked||'').split(','),...(ids||[])])].filter(x=>/^[\w-]{10,100}$/.test(x)).join(',')||'-');sessionStorage.removeItem('teuk_pick')}catch(e){}location.reload()},any)}
 /* 초대 주소(#pick=파일)로 들어왔을 때 */
 if(ON_WEB){const m=/^#pick(?:=((?:[\w-]{10,100}\.){0,3}[\w-]{10,100}))?$/.exec(location.hash);try{if(m){sessionStorage.setItem('teuk_pick',m[1]?m[1].replace(/\./g,','):'-');history.replaceState(null,'',location.pathname)}}catch(e){}}
-function tkPickCover(){let v='';try{v=sessionStorage.getItem('teuk_pick')||''}catch(e){}if(!v||!ON_WEB)return;tkCover();const d=document.querySelector('#tkCover>div');d.innerHTML='<h1 style="font-size:22px;margin:0 0 8px">함께 쓰기 초대</h1><p style="margin:0;color:#6B7280">담당 선생님 반의 기록을 함께 보고 쓸 수 있습니다.</p><ol style="margin:12px 0 0;padding-left:20px;color:#6B7280"><li>초대 수락하기를 누릅니다.</li><li>담당 선생님께 알려 준 구글 계정을 고르고 허용합니다.</li><li>나오는 <b>파일 하나</b>를 누르고 선택을 누릅니다.</li></ol><p id="tkSaid" role="status" style="min-height:26px;margin:14px 0 4px"></p>'+tkBtn('초대 수락하기','tkPick('+(v==='-'?'':esc(JSON.stringify(v.split(','))))+')',true)+tkBtn('다음에 하기','tkPickNo()')}
-function tkPickNo(){try{sessionStorage.removeItem('teuk_pick')}catch(e){}tkClose();if(!TK_DRIVE)tkCover()}
+function tkPickCover(){let v='';try{v=sessionStorage.getItem('teuk_pick')||''}catch(e){}if(!v||!ON_WEB)return;tkCover();const d=document.querySelector('#tkCover>div');d.innerHTML='<h1 style="font-size:22px;margin:0 0 8px">함께 쓰기 초대</h1><p style="margin:0;color:#6B7280">담당 선생님 반의 기록을 함께 보고 쓸 수 있습니다.</p><ol style="margin:12px 0 0;padding-left:20px;color:#6B7280"><li>초대 수락하기를 누릅니다.</li><li>담당 선생님께 알려 준 구글 계정을 고르고 허용합니다.</li><li>나오는 <b>파일 하나</b>를 누르고 선택을 누릅니다.</li></ol>'+(/KAKAOTALK|NAVER\(|Instagram|FBA[NV]/i.test(navigator.userAgent)?'<p style="margin:12px 0 0"><b>지금은 카카오톡 같은 앱 안의 화면이라 구글 로그인이 막힙니다.</b> 오른쪽 아래나 위의 메뉴에서 다른 브라우저로 열기를 눌러 주세요.</p>':'')+'<p id="tkSaid" role="status" style="min-height:26px;margin:14px 0 4px"></p>'+tkBtn('초대 수락하기','tkPick('+(v==='-'?'':esc(JSON.stringify(v.split(','))))+')',true)+tkBtn('다음에 하기','tkPickNo()')}
+/* 초대를 받았는데 아직 못 연 상태. 자기 자료를 우리 반으로 잘못 알지 않게 화면 위에 계속 보여 준다 */
+const tkWait=v=>{try{if(v!==undefined)v?sessionStorage.setItem('teuk_wait',v):sessionStorage.removeItem('teuk_wait');return sessionStorage.getItem('teuk_wait')||''}catch(e){return ''}};
+function tkPickNo(){try{tkWait(sessionStorage.getItem('teuk_pick')||'-');sessionStorage.removeItem('teuk_pick')}catch(e){}tkClose();if(!TK_DRIVE)tkCover()}
 if(ON_WEB)addEventListener('DOMContentLoaded',()=>setTimeout(tkPickCover));
 /* 막 고르고 돌아왔으면 새로 받은 반을 바로 연다. 못 열면 까닭을 알려 주고, 그 안내는 닫을 때까지 남긴다 */
-async function tkNewClass(){let v='';try{v=sessionStorage.getItem('teuk_new');sessionStorage.removeItem('teuk_new')}catch(e){}if(!v)return;const ids=v==='-'?[]:v.split(',');tkSay('초대받은 반을 여는 중입니다…');
+async function tkNewClass(){let v='';try{v=sessionStorage.getItem('teuk_new');sessionStorage.removeItem('teuk_new')}catch(e){}if(!v)return;tkWait(v);const ids=v==='-'?[]:v.split(',');tkSay('초대받은 반을 여는 중입니다…');
  try{const was=SHARE_.pickOf();let l=[];for(let i=0;i<5;i++){l=await SHARE_.find(ids);if(l.length||SHARE_.why.old&&!SHARE_.why.bad&&i)break;await new Promise(r=>setTimeout(r,2000))}
   if(!l.length){const w=SHARE_.why;return tkCover((w.old?'예전 방식의 초대입니다. 담당 선생님이 앱을 새로고침한 뒤 초대 글을 다시 복사해 보내 주셔야 합니다.':!w.picked?'선택한 파일이 없습니다. 초대 주소를 다시 열어 초대 수락하기를 누르고, 나온 파일을 눌러 선택해 주세요.':!w.open?'고른 파일을 열 수 없습니다. 담당 선생님이 등록한 구글 계정으로 로그인했는지 확인해 주세요. 지금 계정은 '+TK.email+'입니다.':'초대 파일의 내용을 읽지 못했습니다. 담당 선생님께 초대 글을 다시 받아 주세요.')+' (확인용 '+TK_VER+'-'+[w.picked,w.open,w.old,w.bad].join('.')+')')}
-  const x=l.find(c=>ids.includes(c.id))||l.find(c=>c.id!==was)||l[0];if(x.id!==was){await SHARE_.pickClass(x.id);sessionStorage.setItem('teuk_page','behavior');location.reload()}}
+  const x=l.find(c=>ids.includes(c.id))||l.find(c=>c.id!==was)||l[0];if(x.id!==was){await SHARE_.pickClass(x.id);tkWait('');sessionStorage.setItem('teuk_page','behavior');location.reload()}else tkWait('')}
  catch(e){tkCover('초대받은 반을 열지 못했습니다. '+e.message)}}
 /* 새 기록이 들어왔다. 쓰는 중이면 기다렸다가 자료만 다시 불러온다 */
 function tkClassNew(gone){clearTimeout(tkClassNew.t);if(gone)return location.reload();const busy=typeof bh==='undefined'||!bh.loaded||bh.loading||bh.busy||lf.queue.length||Object.keys(bh.queue).length||shTyping();if(busy)return void(tkClassNew.t=setTimeout(tkClassNew,1500));if(SHARE_.on&&!iepSync.busy&&!iepSync.loading)loadIepStore();bhLoad(true)}
@@ -525,6 +529,7 @@ function tkMark(){const c=document.getElementById('content');if(!c||typeof bh===
   if(row){const h=document.createElement('span'),p=row.matches('.bh-noterow')&&row.querySelector('p');h.innerHTML=tkBadge(x.id);if(p)p.prepend(h.firstChild,' ');else row.querySelector('.ct-head b,.bar b').after(' ',h.firstChild)}
   if(!SHARE_.canEdit(x.id))for(const y of box.querySelectorAll('button'))if(/^(bhDelete|bhNoteEdit|bhEditAbc|bhPlanEdit|ctOpen|mdOpen|bhInfoEdit)\(/.test(y.getAttribute('onclick')||''))y.hidden=true}
  if(on)for(const b of c.querySelectorAll(".md-obs>div:not([data-tk])")){b.dataset.tk='1';const y=b.querySelector('button'),m=y&&/mdObsDrop\('([^']+)',(\d+)\)/.exec(y.getAttribute('onclick')),med=m&&bh.meds.find(r=>r.id===m[1]),o=med&&mdParse(med.obs)[m[2]];if(!o)continue;const id=o.gid||med.id,h=document.createElement('span');h.innerHTML=tkBadge(id);b.querySelector('p').prepend(h.firstChild,' ');if(!SHARE_.canEdit(id))y.hidden=true}
+ const page=['behavior','collect','life','iep','iepDemo'].includes(state.page);if(!cls&&TK_DRIVE&&page&&tkWait()&&!document.getElementById('tkBar')){const d=document.createElement('p');d.id='tkBar';d.className='tk-bar';d.setAttribute('role','status');d.innerHTML='<b>아직 초대받은 반이 아닙니다.</b> 지금 보이는 것은 내 자료입니다. <button type="button" class="soft">초대 다시 수락하기</button>';d.querySelector('button').onclick=()=>{const w=tkWait();tkPick(w==='-'?[]:w.split(','))};c.prepend(d)}
  if(!cls)return;for(const b of c.querySelectorAll('button[onclick]:not([data-lk])')){b.dataset.lk='1';if(TK_LOCK.test(b.getAttribute('onclick'))||b.getAttribute('onclick')==="lfTab('kids')"&&bh.lifekids.length)b.hidden=true}
  for(const t of c.querySelectorAll("textarea[id^='bhLevel-']:not([readonly])"))t.readOnly=true;for(const t of c.querySelectorAll('#goalFile'))t.closest('details').hidden=true;
  if(['behavior','collect','life','iep','iepDemo'].includes(state.page)&&!document.getElementById('tkBar')){const d=document.createElement('p');d.id='tkBar';d.className='tk-bar';d.innerHTML='<b></b> 선생님 반을 함께 쓰고 있습니다. 내가 쓴 기록에는 <span class="tk-by tk-b">방과후</span> 표시가 붙습니다.'+(SHARE_.noPics?' <button type="button" class="soft" onclick="tkPick([SHARE_.noPics])">사진도 함께 보기</button>':'');d.querySelector('b').textContent=SHARE_.owner;c.prepend(d)}}
@@ -542,7 +547,7 @@ function tkMoveSection(){if(!TK_DRIVE)return '';if(!tkMv.need)setTimeout(tkMvLoo
 function tkMvDraw(){const x=document.getElementById('tkMove');if(x)x.outerHTML=tkMoveSection()}
 /* 주소 길이 때문에 한 번에 40장씩 고른다 */
 function tkMvGo(){if(tkMv.busy)return;const ids=[...tkMv.need.photos,...tkMv.need.images].slice(0,40),set=(b,t)=>{tkMv.busy=b;tkMv.say=t;tkMvDraw()};set(true,'구글 화면을 여는 중…');
- Native.pickFiles(ids,async(t,err)=>{if(!t)return set(false,err==='again'?'사진을 골랐습니다. 버튼을 한 번 더 눌러 주세요.':TK_WHY[err]||TK_WHY.error);TK.tok={t,at:Date.now()};let got=0,miss=0,pack=[];
+ Native.pickFiles(ids,async(t,err)=>{if(!t)return set(false,TK_WHY[err]||TK_WHY.error);TK.tok={t,at:Date.now()};let got=0,miss=0,pack=[];
   const send=async()=>{if(!pack.length)return;const r=await iepCall('tkPhotoPut',pack);got+=r.n;miss+=pack.length-r.n;pack=[];tkMv.need=r.need;set(true,'가져오는 중… '+got+'/'+ids.length)};
   try{for(const id of ids){let u;try{u=new Uint8Array(await SYNC_.raw.ask(SYNC_.raw.API+'/'+id+'?alt=media',{bin:true,ms:120000}))}catch(e){if(e.net)throw e;miss++;continue}pack.push({id,data:GAS_.env.Utilities.base64Encode(u)});if(pack.length>=5)await send()}await send();
    const n=tkMvN();set(false,'사진 '+got+'장을 가져왔습니다.'+(n?' 아직 '+n+'장이 남았습니다. 버튼을 눌러 이어서 골라 주세요.':'')+(miss&&n?' 구글 창에서 고르지 않았거나 지워진 사진은 가져오지 못합니다.':''))}
@@ -860,7 +865,7 @@ const INSTALL_URL='https://altjd0320-beep.github.io/teacher-workroom-install/';
 function installOpen(){navMore();window.open(INSTALL_URL,'_blank','noopener')}
 function navMore(){const on=$('nav').classList.toggle('open');$('nav').querySelector('.nav-more').setAttribute('aria-expanded',String(on))}
 document.addEventListener('click',e=>{if($('nav').classList.contains('open')&&!$('nav').contains(e.target)){e.preventDefault();e.stopPropagation();navMore()}},true);
-function render(){if(state.page!=='collect')state.mrOrder=state.mrAbc=null;navBar();$('content').innerHTML=state.page==='home'?home():state.page==='calendar'?calendar():state.page==='tasks'?tasks():state.page==='monthlyWork'?monthlyWorkPage():state.page==='behavior'?bhPage():state.page==='collect'?mrPage():state.page==='life'?lfPage():state.page==='shared'?sgPage():state.page==='links'?lkPage():state.page==='iep'?iepPage():state.page==='search'?searchPage():state.page==='resources'?resourcePage():state.page==='iepDemo'?iepDemoPage():settings();if(state.trial)$('content').insertAdjacentHTML('afterbegin','<p class="trial">앱 시험판 0.98입니다. 가상 자료만 넣어 주세요.</p>');tabKeep([]);if($('dayDetails').open)renderDayDetails();}
+function render(){if(state.page!=='collect')state.mrOrder=state.mrAbc=null;navBar();$('content').innerHTML=state.page==='home'?home():state.page==='calendar'?calendar():state.page==='tasks'?tasks():state.page==='monthlyWork'?monthlyWorkPage():state.page==='behavior'?bhPage():state.page==='collect'?mrPage():state.page==='life'?lfPage():state.page==='shared'?sgPage():state.page==='links'?lkPage():state.page==='iep'?iepPage():state.page==='search'?searchPage():state.page==='resources'?resourcePage():state.page==='iepDemo'?iepDemoPage():settings();if(state.trial)$('content').insertAdjacentHTML('afterbegin','<p class="trial">앱 시험판 0.99입니다. 가상 자료만 넣어 주세요.</p>');tabKeep([]);if($('dayDetails').open)renderDayDetails();}
 function go(page){const moved=state.page!==page;state.page=page;render();if(moved)window.scrollTo(0,0);tipShow()}
 /* 화면 사용법: 그 화면을 처음 열 때 한 번 띄운다. 닫기는 앱을 다시 열면 또 나오고, 다시 보지 않기는 계정에 저장한다 */
 const TIPS={'calendar-pc':['캘린더 사용법',['날짜를 누르면 일정을 추가합니다.','일정을 누르면 수정합니다.','오른쪽 버튼을 누르면 복사, 붙여넣기, 삭제가 나옵니다.','일정을 꾹 누른 뒤 끌어 놓으면 날짜가 바뀌고 바로 저장됩니다.','반복 일정은 끌어 놓은 뒤 수정 창에서 확인해 주세요.','화면에 없는 날짜로 옮길 때는 수정 창에서 날짜를 고르세요.','검색과 카테고리는 일정에만 적용됩니다.']],
