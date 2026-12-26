@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>특쌤노트 로그인</title>
+<style>body{margin:0;padding:18vh 24px;font-family:system-ui,sans-serif;color:#191919;text-align:center;line-height:1.6}p{margin:0;color:#6B7280}</style>
+</head>
+<body>
+<h1 style="font-size:20px;margin:0 0 8px">특쌤노트</h1>
+<p>로그인 답을 앱에 전했습니다. 이 창은 닫아도 됩니다.</p>
+<script>
+// 구글이 주소 뒤에 붙여 준 답을 앱 화면에 넘기고 주소에서 바로 지운다
+const p=new URLSearchParams(location.hash.slice(1));
+history.replaceState(null,'',location.pathname);
+if(p.get('state')){new BroadcastChannel('teuk_login').postMessage({state:p.get('state'),token:p.get('access_token'),scope:p.get('scope')||'',life:Number(p.get('expires_in'))||0,error:p.get('error')});setTimeout(()=>window.close(),400)}
+</script>
+</body>
+</html>
