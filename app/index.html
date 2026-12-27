@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><link rel="preconnect" href="https://www.googleapis.com" crossorigin><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval';style-src 'unsafe-inline';font-src 'self';img-src data: blob:;connect-src 'self' blob: https://www.googleapis.com;form-action 'none'"><title>특쌤노트</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><script>const TK_VER="1.09";
+<!DOCTYPE html><html lang="ko"><head><link rel="preconnect" href="https://www.googleapis.com" crossorigin><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval';style-src 'unsafe-inline';font-src 'self';img-src data: blob:;connect-src 'self' blob: https://www.googleapis.com;form-action 'none'"><title>특쌤노트</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><script>const TK_VER="1.10";
 const TK_WEB="419561489696-6cfbnqg005alpfd6qi4m3qmou5hifhc3.apps.googleusercontent.com";
 /* 컴퓨터 브라우저에서 쓸 때의 구글 로그인. 로그인 창은 구글이 띄우고, 비밀번호는 앱이 보지 못한다.
    한 시간짜리 열쇠와 계정 이름만 이 탭에 두고, 탭을 닫으면 사라진다. 유아 기록은 컴퓨터에 저장하지 않는다 */
@@ -268,7 +268,7 @@ async function ask(url,o={},again,turn=0){const t=await token(false,again);let r
  if(r.status===401&&!again)return ask(url,o,true);
  if(r.status===404)throw oops('드라이브에서 특쌤노트 자료 파일을 찾지 못했습니다. 드라이브 휴지통을 확인해 주세요.',{code:404});
  const why=await r.text().catch(()=>'');
- if(r.status===403&&/storageQuota/.test(why))throw oops('구글 드라이브 용량이 가득 차서 저장하지 못했습니다.',{code:403});
+ if(r.status===403&&/storageQuota/.test(why))throw oops('구글 드라이브 용량이 가득 차서 저장하지 못했습니다. 드라이브를 비운 뒤 다시 눌러 주세요.',{code:403,full:true});
  if(r.status===403&&/accessNotConfigured|SERVICE_DISABLED/.test(why))throw oops('구글에 드라이브 사용 설정이 되어 있지 않습니다. (Drive API)',{code:403});
  if(r.status===429||r.status>=500||/rateLimit/i.test(why)){if((!o.method||o.safe)&&turn<3){await new Promise(f=>setTimeout(f,400*2**turn+Math.random()*300));return ask(url,o,again,turn+1)}throw oops('구글 드라이브가 바빠 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.',{net:true})}
  throw oops('구글 드라이브 오류('+r.status+')로 저장하지 못했습니다.',{code:r.status})}
@@ -485,7 +485,7 @@ const stopped='담당 선생님이 함께 쓰기를 멈춰 저장하지 못했�
 /* 초대 파일에 올라간 뒤에만 저장했다고 알린다. 내 자료 파일에도 함께 남겨 두어 덮여도 되살린다 */
 async function change(fn){const was=mineNow();let r,fix=false;try{r=JSON.parse(JSON.stringify(fn()??null))}catch(e){build();throw e}const is=mineNow(),sets=[],dels=[],before=cls.take,rows=JSON.parse(JSON.stringify(before.rows)),gone={...before.gone};
  for(const key of new Set([...Object.keys(was),...Object.keys(is)])){if(was[key]===is[key])continue;const at=key.indexOf('|'),k=key.slice(0,at),id=key.slice(at+1);rows[k]=(rows[k]||[]).filter(x=>x.id!==id);if(is[key]){const row=JSON.parse(is[key]),mine=k==='trials'&&was[key]&&(before.rows[k]||[]).find(x=>x.id===id),seen_=mine&&JSON.parse(was[key]);/* 화면에 보이던 횟수가 내가 누른 것보다 뒤처져 있었으면, 방금 누른 것만 내 기록에 더한다 */if(mine&&seen_.marks!==mine.marks){fix=true;row.marks=cls.f.tkMarks_(seen_.marks,mine.marks,row.marks)}rows[k].push(row);sets.push([k,row,(before.rows[k]||[]).find(x=>x.id===id)||null]);delete gone[id]}else{/* 내가 보고 지운 내용의 지문. 담당 선생님이 그 뒤에 고쳤으면 지우지 않는다 */gone[id]=cls.f.tkH_(was[key]);dels.push([k,id,gone[id]])}}
- if(!sets.length&&!dels.length)return r;const back=e=>{cls.take=before;build();throw lost(e)?Error(stopped):e};
+ if(!sets.length&&!dels.length)return r;const back=e=>{cls.take=before;build();throw e.full?Error('구글 드라이브 용량이 가득 차서 저장하지 못했습니다. 내 드라이브와 담당 선생님 드라이브의 남은 용량을 확인해 주세요.'):lost(e)?Error(stopped):e};
  cls.take={rows,gone,n:1};const [p,o]=await Promise.allSettled([push(),run('tkMineAdd',[cls.id,sets,dels,[]])]);if(p.status==='fulfilled'&&o.status==='fulfilled'){const more=fix||!same(o.value,cls.take);cls.take=o.value;/* 내 다른 기기에서 동시에 쓴 것과 합쳐졌다. 합친 것을 다시 올리고 화면도 바꾼다 */if(more){build();owe=true;repay().catch(()=>{});if(window.tkClassNew)setTimeout(tkClassNew,300)}return r}
  // 한쪽만 되었으면 되돌린다. 저장하지 못했다고 알린 기록이 나중에 나타나지 않게 한다
  const ids=[...sets.map(([k,x])=>[k,x.id]),...dels],oldRow=(k,id)=>(before.rows[k]||[]).find(x=>x.id===id);if(o.status==='fulfilled')try{await run('tkMineAdd',[cls.id,ids.filter(([k,id])=>oldRow(k,id)).map(([k,id])=>[k,oldRow(k,id),sets.find(([a,x])=>a===k&&x.id===id)?.[1]]),ids.filter(([k,id])=>before.gone[id]).map(([k,id])=>[k,id,before.gone[id]]),ids.filter(([k,id])=>!oldRow(k,id)&&!before.gone[id]).map(x=>x[1])])}catch(x){}
@@ -547,12 +547,15 @@ const TK_CHK=()=>{try{const c=sessionStorage.getItem('teuk_chk')||'';return c?'-
 /* 새 기록이 들어왔다. 쓰는 중이면 기다렸다가 자료만 다시 불러온다 */
 let tkIme=false,tkIep='';addEventListener('compositionstart',()=>{tkIme=true},true);addEventListener('compositionend',()=>{tkIme=false},true);
 function tkCanDraw(){if(tkIme||document.querySelector('dialog[open]:not(#tipDialog)'))return false;const e=document.activeElement;if(!e||!/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))return true;return !!e.id&&e.tagName==='INPUT'&&(!e.value||/^(lfM-|wdNew$)/.test(e.id)||/^(date|time|checkbox|radio)$/.test(e.type))||e.type==='date'&&!e.id}
-function tkClassNew(gone){clearTimeout(tkClassNew.t);if(gone)return void setTimeout(()=>location.reload(),400);/* 휴대폰에 저장하는 일이 끝난 뒤에 새로 연다 */const later=()=>void(tkClassNew.t=setTimeout(tkClassNew,600));if(typeof bh==='undefined'||!bh.loaded||bh.loading||bh.busy||!tkCanDraw())return later();
+/* 쓰는 도중 함께 쓰기가 멈추거나 유아가 없어졌을 때: 까닭과 저장하지 못한 글을 보여 준다. 글은 어디에도 저장하지 않는다 */
+const tkTyped=()=>[...document.querySelectorAll('#content textarea:not([readonly]),#content input[type=text],#content input:not([type])')].map(e=>e.value.trim()).filter(Boolean).join('\n');
+function tkLeft(say,text,go,done){const d=document.createElement('dialog');d.id='tkLeft';d.style.cssText=tkCss;d.innerHTML='<div style="max-width:420px;margin:auto"><h1 style="font-size:22px;margin:0 0 8px">특쌤노트</h1><p style="margin:0 0 12px"></p>'+(text?'<label for="tkLeftText" style="display:block;color:#6B7280;font-size:14px;margin-bottom:6px">저장하지 못한 글입니다. 필요하면 복사해 두세요.</label><textarea id="tkLeftText" readonly rows="6" style="width:100%;box-sizing:border-box;border:1px solid #E5E7EB;border-radius:8px;padding:10px;font:inherit;font-size:15px"></textarea>':'')+tkBtn(go,'',true)+'</div>';d.querySelector('p').textContent=say;if(text)d.querySelector('textarea').value=text;const end=()=>{d.remove();done()};d.querySelector('button').onclick=end;d.addEventListener('cancel',e=>e.preventDefault());document.querySelectorAll('dialog[open]').forEach(x=>x.close());document.body.append(d);d.showModal()}
+function tkClassNew(gone){clearTimeout(tkClassNew.t);if(gone){if(document.getElementById('tkLeft'))return;const t=tkTyped();document.getElementById('content').innerHTML='';/* 떠날 때 묻지 않게 비운다 */if(typeof bh!=='undefined'){bh.note={};bh.draft=bh.plan=null;bh.level={};bh.info=null;bh.queue={};ct.draft={};md.draft={};md.obs={};/* 화면 뒤에 남은 그 반 기록도 비운다 */for(const k in bh)if(Array.isArray(bh[k]))bh[k]=[];bh.child='';try{iepDemo.children=[];iepDemo.goals=[]}catch(e){}}return tkLeft('담당 선생님이 함께 쓰기를 멈췄습니다. 이제 내 자료를 보여 줍니다.',t,'내 자료 열기',()=>location.reload())}/* 휴대폰에 저장하는 일이 끝난 뒤에 새로 연다 */const later=()=>void(tkClassNew.t=setTimeout(tkClassNew,600));if(typeof bh==='undefined'||!bh.loaded||bh.loading||bh.busy||!tkCanDraw())return later();
  if(tkClassNew.on){tkClassNew.more=true;return}tkClassNew.on=true;
  iepCall('loadBehavior',!SHARE_.on).then(({iep,...r})=>{if(bh.loading||bh.busy||!tkCanDraw())return later();
   // 아직 저장 중인 내 수행 기록은 화면에 있는 것을 그대로 둔다
   for(const key in bh.queue){const mine=bh.trials.find(t=>t.id===key);r.trials=r.trials.filter(t=>t.id!==key);if(mine)r.trials.push(mine)}
-  Object.assign(bh,r);if(!bh.children.some(c=>c.id===bh.child))bh.child=bh.children[0]?.id||'';
+  const had=bh.child,typed=r.children&&had&&!r.children.some(c=>c.id===had)&&['behavior','collect'].includes(state.page)?tkTyped():'';Object.assign(bh,r);if(!bh.children.some(c=>c.id===bh.child)){bh.child=bh.children[0]?.id||'';if(typed){for(const k in bh.note)if(k.startsWith(had+'|'))delete bh.note[k];bhReset();bh.plan=null;delete ct.draft[had];delete md.draft[had];setTimeout(()=>tkLeft('담당 선생님이 이 유아를 지워 저장할 수 없습니다.',typed,'확인',()=>{}))}}
   if(SHARE_.on&&iep){const v=JSON.stringify(iep.data);if(v!==tkIep&&!iepSync.busy&&!iepSync.loading){tkIep=v;loadIepStore()}}
   const e=document.activeElement,keep=e&&e.id&&/^(INPUT|TEXTAREA)$/.test(e.tagName)?{id:e.id,v:e.value}:null,y=scrollY;if(['behavior','collect','life'].includes(state.page))bhDraw();else if(state.page==='settings')tmIdle();else bhAfter();
   if(keep){const n=document.getElementById(keep.id);if(n&&n!==e){if(n.value!==keep.v&&keep.v)n.value=keep.v;n.focus({preventScroll:true})}}scrollTo(0,y)}).catch(later).finally(()=>{tkClassNew.on=false;if(tkClassNew.more){tkClassNew.more=false;later()}})}
@@ -941,7 +944,7 @@ const INSTALL_URL='https://altjd0320-beep.github.io/teacher-workroom-install/';
 function installOpen(){navMore();window.open(INSTALL_URL,'_blank','noopener')}
 function navMore(){const on=$('nav').classList.toggle('open');$('nav').querySelector('.nav-more').setAttribute('aria-expanded',String(on))}
 document.addEventListener('click',e=>{if($('nav').classList.contains('open')&&!$('nav').contains(e.target)){e.preventDefault();e.stopPropagation();navMore()}},true);
-function render(){if(state.page!=='collect')state.mrOrder=state.mrAbc=null;navBar();$('content').innerHTML=state.page==='home'?home():state.page==='calendar'?calendar():state.page==='tasks'?tasks():state.page==='monthlyWork'?monthlyWorkPage():state.page==='behavior'?bhPage():state.page==='collect'?mrPage():state.page==='life'?lfPage():state.page==='shared'?sgPage():state.page==='links'?lkPage():state.page==='iep'?iepPage():state.page==='search'?searchPage():state.page==='resources'?resourcePage():state.page==='iepDemo'?iepDemoPage():settings();if(state.trial)$('content').insertAdjacentHTML('afterbegin','<p class="trial">앱 시험판 1.09입니다. 가상 자료만 넣어 주세요.</p>');tabKeep([]);if($('dayDetails').open)renderDayDetails();}
+function render(){if(state.page!=='collect')state.mrOrder=state.mrAbc=null;navBar();$('content').innerHTML=state.page==='home'?home():state.page==='calendar'?calendar():state.page==='tasks'?tasks():state.page==='monthlyWork'?monthlyWorkPage():state.page==='behavior'?bhPage():state.page==='collect'?mrPage():state.page==='life'?lfPage():state.page==='shared'?sgPage():state.page==='links'?lkPage():state.page==='iep'?iepPage():state.page==='search'?searchPage():state.page==='resources'?resourcePage():state.page==='iepDemo'?iepDemoPage():settings();if(state.trial)$('content').insertAdjacentHTML('afterbegin','<p class="trial">앱 시험판 1.10입니다. 가상 자료만 넣어 주세요.</p>');tabKeep([]);if($('dayDetails').open)renderDayDetails();}
 function go(page){const moved=state.page!==page;state.page=page;render();if(moved)window.scrollTo(0,0);tipShow()}
 /* 화면 사용법: 그 화면을 처음 열 때 한 번 띄운다. 닫기는 앱을 다시 열면 또 나오고, 다시 보지 않기는 계정에 저장한다 */
 const TIPS={'calendar-pc':['캘린더 사용법',['날짜를 누르면 일정을 추가합니다.','일정을 누르면 수정합니다.','오른쪽 버튼을 누르면 복사, 붙여넣기, 삭제가 나옵니다.','일정을 꾹 누른 뒤 끌어 놓으면 날짜가 바뀌고 바로 저장됩니다.','반복 일정은 끌어 놓은 뒤 수정 창에서 확인해 주세요.','화면에 없는 날짜로 옮길 때는 수정 창에서 날짜를 고르세요.','검색과 카테고리는 일정에만 적용됩니다.']],
@@ -3114,7 +3117,9 @@ function bhEstimate(d){
  return (BH_RISK.test(d.raw+' '+d.b)?'<p class="notice">다칠 수 있는 행동입니다. 먼저 안전을 확보하고, 기관의 위기 대응 절차에 따라 관리자, 보호자, 전문가와 상의해 주세요.</p>':'')+(!f?'<p class="muted">기능을 추정할 단서가 부족합니다. 행동 직전 상황과 직후 반응을 조금 더 적어 주세요.</p>'+(peer?bhTips('또래 놀이',2):''):`<p><span class="bh-tag f${BH_FUNCS.indexOf(f)}">추정 기능: ${f}</span>${d.func?'<span class="muted">직접 고른 기능</span>':`<span class="muted">${gs.sure?'단서가 여러 개':'단서가 적음'} · ${esc(gs.why.join(', '))}${gs.next?' · '+gs.next+' 가능성도 있음':''}</span>`}</p>${peer?'<p class="muted">친구와 놀고 싶어 하는 상황으로 보입니다. 또래 놀이 전략을 먼저 참고해 주세요.</p>'+bhTips('또래 놀이',2)+'<details><summary>'+f+' 기능 전략도 보기</summary>'+bhTips(f,2)+'</details>':bhTips(f,2)}<p class="muted">한 번의 기록으로 본 추정입니다. 여러 번 관찰해 확인해 주세요.</p>`);
 }
 function bhTips(f,n){const l=BH_LIB[f];return [['예방',l.prevent],['가르치기',l.teach],['반응하기',l.respond]].map(([t,a])=>`<b>${t}</b><ul>${a.slice(0,n||9).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`).join('')}
-function bhRaw(v){bh.draft.raw=v;clearTimeout(bh.split);bh.split=setTimeout(()=>bhFill(false),700)}
+/* ABC 칸을 열어 둔 채 시간이 지났으면, 적기 시작하는 때의 날짜와 시각으로 맞춘다. 날짜나 시각을 직접 고쳤으면 그대로 둔다 */
+function bhFresh(){const d=bh.draft;if(!d||d.id||d.raw||d.photos||bh.parts.length||Object.keys(bh.touched).length)return;const n=bhBlank();for(const k of ['date','time']){d[k]=n[k];const e=$('bh_'+k);if(e)e.value=n[k]}}
+function bhRaw(v){bhFresh();bh.draft.raw=v;clearTimeout(bh.split);bh.split=setTimeout(()=>bhFill(false),700)}
 const BH_FIELDS=['a','b','c','date','time','place','duration','count','intensity'];
 function bhFill(force){
  const d=bh.draft;if(!d)return;const old=bh.parts.length;bh.parts=d.id?bhParts(d.raw).slice(0,1):bhParts(d.raw);if(bh.parts.length!==old){bh.edits={};if(!bh.saved.length)bh.partAt=0}
@@ -3134,7 +3139,7 @@ function bhPart(i,skip){
  bhPaint(bh.parts[i]);
 }
 function bhReset(){phForget(bh.draft);bh.draft=null;bh.touched={};bh.parts=[];bh.partAt=0;bh.saved=[];bh.edits={}}
-function bhSet(k,v){bh.draft[k]=v;bh.touched[k]=true;if(['a','b','c','func'].includes(k))bhEst()}
+function bhSet(k,v){if(k!=='date'&&k!=='time')bhFresh();bh.draft[k]=v;bh.touched[k]=true;if(['a','b','c','func'].includes(k))bhEst()}
 function bhEst(){const e=$('bhEst');if(e)e.innerHTML=bhEstimate(bh.draft)}
 function bhSummary(){
  const from=shift(today(),-29),l=bh.abc.filter(x=>x.childId===bh.child&&x.date>=from);if(!l.length)return '';
@@ -3142,7 +3147,7 @@ function bhSummary(){
  return `<p class="muted">최근 30일 ${l.length}건</p><p>${n.map(([f,c])=>`<span class="bh-tag f${BH_FUNCS.indexOf(f)}">${f} ${c}건</span>`).join('')||'<span class="muted">추정 기능이 적힌 기록이 없습니다.</span>'}</p>${l.length<5?'<p class="muted">5건 이상 모이면 경향을 더 믿을 만하게 볼 수 있습니다.</p>':''}`;
 }
 function bhAbcTab(quick){
- const d=bh.draft??=bhBlank(),f=(k,t,type='text',x='')=>`<div class="field"><label for="bh_${k}">${t}</label><input id="bh_${k}" type="${type}" value="${esc(d[k])}" ${x} oninput="bhSet('${k}',this.value)"></div>`,ta=(k,t,p)=>`<div class="field"><label for="bh_${k}">${t}</label><textarea id="bh_${k}" rows="3" maxlength="2000" placeholder="${p}" oninput="bhSet('${k}',this.value)">${esc(d[k])}</textarea></div>`,sel=(k,t,o)=>`<div class="field"><label for="bh_${k}">${t}</label><select id="bh_${k}" onchange="bhSet('${k}',this.value)">${o.map(([v,n])=>`<option value="${v}" ${d[k]===v?'selected':''}>${n}</option>`).join('')}</select></div>`;
+ bhFresh();const d=bh.draft??=bhBlank(),f=(k,t,type='text',x='')=>`<div class="field"><label for="bh_${k}">${t}</label><input id="bh_${k}" type="${type}" value="${esc(d[k])}" ${x} oninput="bhSet('${k}',this.value)"></div>`,ta=(k,t,p)=>`<div class="field"><label for="bh_${k}">${t}</label><textarea id="bh_${k}" rows="3" maxlength="2000" placeholder="${p}" oninput="bhSet('${k}',this.value)">${esc(d[k])}</textarea></div>`,sel=(k,t,o)=>`<div class="field"><label for="bh_${k}">${t}</label><select id="bh_${k}" onchange="bhSet('${k}',this.value)">${o.map(([v,n])=>`<option value="${v}" ${d[k]===v?'selected':''}>${n}</option>`).join('')}</select></div>`;
  const list=bh.abc.filter(x=>x.childId===bh.child).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
  return `<form class="bh-form" onsubmit="event.preventDefault();bhSaveAbc()"><div class="field"><label for="bh_raw">있었던 일을 순서대로 적어 주세요</label><textarea id="bh_raw" rows="3" maxlength="2000" placeholder="예: 10시 20분 정리 시간이라고 하자 소리를 지르며 블록을 던졌고 교사가 블록을 치워 주자 3분 뒤 진정함" ${bh.saved.length?'readonly':''} oninput="bhRaw(this.value)">${esc(d.raw)}</textarea></div><div class="bar"><span id="bhSplitNote" class="muted">적으면 아래 칸에 자동으로 나뉩니다.</span><button type="button" class="soft" onclick="bhFill(true)">다시 나누기</button></div><div id="bhParts">${bhPartsHtml()}</div>
  <div class="bh-abc">${ta('a','선행사건 (A) 직전 상황','행동 바로 전에 있었던 일')}${ta('b','행동 (B)','눈에 보인 행동')}${ta('c','결과 (C) 직후 반응','행동 뒤에 달라진 일')}</div>
@@ -3178,5 +3183,11 @@ function bhCopyPlan(i){const x=bh.plans[i];if(x)copyReferenceText([x.childAlias+
 function bhLib(){const f=bh.lib,l=BH_LIB[f];return `<div class="bh-lib"><div class="work-switch">${BH_TOPICS.map((x,i)=>`<button type="button" class="soft ${x===f?'primary':''}" aria-pressed="${x===f}" onclick="bh.lib=BH_TOPICS[${i}];bhDraw()">${x}</button>`).join('')}</div><h3>${esc(f)}</h3><p>${esc(l.desc)}</p><p class="muted">${esc(l.signs)}</p>${bhTips(f)}<div class="actions">${button('전략 복사','bhCopyLib()')}</div><h3>ABC 기록 쓰는 법</h3><ul><li>선행사건: 행동 바로 전에 누가 무엇을 했는지 적습니다.</li><li>행동: "화가 났다" 대신 "블록을 두 번 던졌다"처럼 보이는 대로 적습니다.</li><li>결과: 행동 뒤에 교사와 또래가 한 일, 상황이 어떻게 바뀌었는지 적습니다.</li></ul><p class="notice">긍정적 행동지원에서 널리 쓰는 일반 전략을 정리한 참고 자료입니다. 공식 지침이나 전문가 평가를 대신하지 않습니다.</p></div>`}
 function bhCopyLib(){const l=BH_LIB[bh.lib];copyReferenceText(bh.lib+(BH_FUNCS.includes(bh.lib)?' 기능':'')+' 중재 전략\n\n예방\n'+l.prevent.map(x=>'- '+x).join('\n')+'\n\n가르치기\n'+l.teach.map(x=>'- '+x).join('\n')+'\n\n반응하기\n'+l.respond.map(x=>'- '+x).join('\n'))}
 
+/* 화면을 켜 둔 채 날이 바뀌면 오늘로 바꿔 그린다. 쓰던 글이나 열린 창이 있으면 다 쓸 때까지 기다린다 */
+let dayNow=today();
+function dayTurn(){const d=today(),old=dayNow,e=document.activeElement;if(d===old||document.hidden)return;if(document.querySelector('dialog[open]:not(#tipDialog)')||e&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(date|time|checkbox|radio)$/.test(e.type)&&e.value.trim()||busy||bh.busy||unsavedWork())return;
+ dayNow=d;const first=()=>new Date(new Date().getFullYear(),new Date().getMonth(),1),was=m=>ds(m).slice(0,7)===old.slice(0,7);if(was(state.month))state.month=first();if(was(monthlyWork.month))monthlyWork.month=first();if(ds(state.focus)===old)state.focus=new Date();
+ for(const x of [...Object.values(md.draft),...Object.values(ct.draft)])if(!x.id&&x.date===old)x.date=d;const y=window.scrollY;render();window.scrollTo(0,y)}
+setInterval(dayTurn,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(dayTurn,300)});
 if(GUEST)guestStart();else load().then(()=>setTimeout(bhPreload,300));
 </script></body></html>
