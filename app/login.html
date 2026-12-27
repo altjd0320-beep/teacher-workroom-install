@@ -11,7 +11,7 @@
 </head>
 <body>
 <h1 style="font-size:20px;margin:0 0 8px">특쌤노트</h1>
-<p>구글의 답을 앱에 전했습니다. 이 창은 닫아도 됩니다.</p>
+<p>구글 연결을 이어 가는 중입니다. 저절로 닫힙니다.</p>
 <script>
 // 구글이 주소 뒤에 붙여 준 답을 앱 화면에 넘기고 주소에서 바로 지운다
 const p=new URLSearchParams(location.hash.slice(1)+'&'+location.search.slice(1));
@@ -19,7 +19,7 @@ history.replaceState(null,'',location.pathname);
 // 상태값이 '번호~앱번호~파일들'이면 로그인에 이어 같은 창에서 파일 고르기를 연다
 if(p.get('state')){const m={state:p.get('state'),token:p.get('access_token'),scope:p.get('scope')||'',life:Number(p.get('expires_in'))||0,error:p.get('error'),picked:''},[,app,ids]=m.state.split('~');let go=false;
 if(app&&m.token&&!m.error&&m.scope.includes('drive.file'))try{sessionStorage.setItem('teuk_picking',JSON.stringify({...m,app,ids:ids?ids.split('.'):[]}));go=true}catch(e){}
-if(go)location.replace('pick.html');else{new BroadcastChannel('teuk_login').postMessage(m);setTimeout(()=>window.close(),400)}}
+if(go)location.replace('pick.html');else{new BroadcastChannel('teuk_login').postMessage(m);setTimeout(()=>window.close(),150)}}
 </script>
 </body>
 </html>
