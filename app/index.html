@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><link rel="preconnect" href="https://www.googleapis.com" crossorigin><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval';style-src 'unsafe-inline';font-src 'self';img-src data: blob:;connect-src 'self' blob: https://www.googleapis.com;form-action 'none'"><title>특쌤노트</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><script>const TK_VER="1.12";
+<!DOCTYPE html><html lang="ko"><head><link rel="preconnect" href="https://www.googleapis.com" crossorigin><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval';style-src 'unsafe-inline';font-src 'self';img-src data: blob:;connect-src 'self' blob: https://www.googleapis.com;form-action 'none'"><title>특쌤노트</title><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><script>const TK_VER="1.13";
 const TK_WEB="419561489696-6cfbnqg005alpfd6qi4m3qmou5hifhc3.apps.googleusercontent.com";
 /* 컴퓨터 브라우저에서 쓸 때의 구글 로그인. 로그인 창은 구글이 띄우고, 비밀번호는 앱이 보지 못한다.
    한 시간짜리 열쇠와 계정 이름만 이 탭에 두고, 탭을 닫으면 사라진다. 유아 기록은 컴퓨터에 저장하지 않는다 */
@@ -205,7 +205,7 @@ function tkJoin(pick){const said=t=>{const e=document.getElementById('tkSaid');i
 function tkSay(t){let d=document.getElementById('tkNote');if(!d){d=document.createElement('div');d.id='tkNote';d.setAttribute('role','status');d.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;z-index:99998;background:#191919;color:#fff;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.5';document.body.append(d)}d.textContent=t;clearTimeout(tkSay.t);tkSay.t=setTimeout(()=>d.remove(),6000)}
 const tkOffline=()=>tkSay('인터넷 연결이 없어 휴대폰에 있는 자료를 보여 줍니다. 저장은 연결된 뒤에 할 수 있습니다.');
 /* 다른 기기에서 바뀐 자료가 있으면 다시 그린다. 저장하는 중이면 끝난 뒤에 하고, 쓰는 중이면 알려만 주고 다 쓴 뒤에 한다. 보던 화면으로 돌아온다 */
-function tkFresh(){clearTimeout(tkFresh.t);const e=document.activeElement,saving=!google.idle()||typeof bh!=='undefined'&&(bh.busy||Object.keys(bh.queue).length||lf.queue.length);if(saving)return void(tkFresh.t=setTimeout(tkFresh,400));
+function tkFresh(){clearTimeout(tkFresh.t);const e=document.activeElement,saving=!google.idle()||typeof tkZp!=='undefined'&&tkZp.busy||typeof bh!=='undefined'&&(bh.busy||Object.keys(bh.queue).length||lf.queue.length);if(saving)return void(tkFresh.t=setTimeout(tkFresh,400));
  const writing=document.querySelector('dialog[open]:not(#tipDialog)')||(e&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))||[...document.querySelectorAll('#content textarea,#content input:not([type]),#content input[type=text]')].some(t=>t.value.trim());/* 저장하지 못해 남아 있는 글도 지킨다 */if(writing){if(!tkFresh.said){tkFresh.said=true;tkSay('다른 기기에서 바뀐 자료가 있습니다. 쓰던 것을 저장하거나 닫으면 새 자료로 바뀝니다.')}return void(tkFresh.t=setTimeout(tkFresh,2000))}
  try{sessionStorage.setItem('teuk_page',state.page)}catch(e){}location.reload()}
 function tkPageBack(){try{const p=sessionStorage.getItem('teuk_page');sessionStorage.removeItem('teuk_page');if(p&&state.page==='home')state.page=p}catch(e){}}
@@ -339,7 +339,13 @@ async function commit(db,fresh,now){const base=sync.rev,m=await head();if(m.head
 const calmed=()=>{delete sync.look};
 async function fetchBlob(f){if(!f.drive)throw Error('파일 내용을 찾지 못했습니다.');const v=await ask(API+'/'+f.drive+'?alt=media',{text:!f.real,bin:f.real,ms:120000});g.store.putBlob(f.id,f.real?g.env.Utilities.base64Encode(new Uint8Array(v)):v)}
 const newer=()=>sync.main&&!off?check().catch(()=>false):Promise.resolve(false);
-api.raw={ask,load,part,partZip,API,UP,dir:()=>sync.dir};api.main=()=>sync.main;api.latest=()=>head().then(m=>m.headRevisionId===sync.rev);
+/* 켜기 전에 작은 확인용 파일로 이 드라이브가 줄인 파일을 그대로 돌려주는지 본다. 새로 만들기, 고치기, 지난 판 읽기를 모두 해 보고 지운다. 선생님 자료는 건드리지 않는다 */
+async function tryZip(){const no=()=>oops('이 드라이브에서는 줄여서 저장할 수 없어 켜지 않았습니다. 자료는 그대로입니다.',{code:1}),text=n=>JSON.stringify({teuk:'probe',n,t:'확인용 글 "따옴표" 😀 abc 123\n'.repeat(300)});let id='';
+ try{let r=await ask(UP+'?uploadType=multipart&fields=id,md5Checksum,headRevisionId',{method:'POST',...await partZip({name:'특쌤노트 확인용 (지워도 됩니다).json',parents:sync.dir?[sync.dir]:undefined,appProperties:{teuk:'probe'}},text(1),true)});id=r.id;const first=r.headRevisionId;
+  const same=async(n,m)=>{const x=await load(id,m.md5Checksum);if(!x.z||x.t!==text(n))throw no()};await same(1,r);r=await ask(UP+'/'+id+'?uploadType=multipart&fields=md5Checksum',{method:'PATCH',...await partZip({},text(2),true)});await same(2,r);
+  if(await unzipText_(new Uint8Array(await ask(API+'/'+id+'/revisions/'+first+'?alt=media',{bin:true})))!==text(1))throw no()}
+ catch(e){throw e.old?no():e}finally{if(id)await ask(API+'/'+id,{method:'DELETE',text:true}).catch(()=>{})}}
+api.raw={ask,load,part,partZip,tryZip,API,UP,dir:()=>sync.dir};api.main=()=>sync.main;api.latest=()=>head().then(m=>m.headRevisionId===sync.rev);
 return Object.assign(api,{before,commit,fetchBlob,check,newer,glance,heal,calmed,last:()=>sync.look&&{base:sync.look,look:()=>crossed(sync.look,sync.rev)}})}
 /* 두 기기가 같은 순간에 저장해 갈라진 자료를 하나로 합친다.
    base: 갈라지기 전, now: 지금 남아 있는 것, lost: 덮인 것. now 위에 '덮인 쪽이 바꾼 것'만 다시 얹는다.
@@ -527,7 +533,7 @@ async function klass(name,args){if(!await choose(false))return run(name,args);if
 let soon=0;
 return Object.assign(out,{team,mineDevs:devs,zip:()=>user().TK_ZIP==='1',
  /* 켜거나 끈다. 내 자료 파일을 먼저 바꾸고, 이어서 함께 쓰는 파일도 바꾼다 */
- setZip:on=>once(async()=>{await run('tkZipSet',[on]);if(team().length){kept=null;await tend()}}),has:n=>OWN.test(n)||CLASS.test(n)&&!(out.ready&&!pickOf()),
+ setZip:on=>once(async()=>{if(on)await sync.raw.tryZip();await run('tkZipSet',[on]);if(team().length){kept=null;await tend()}}),has:n=>OWN.test(n)||CLASS.test(n)&&!(out.ready&&!pickOf()),
  through:async(n,a)=>{if(!OWN.test(n)){if(!sync.main())await run('tkPing',[]);if(!pickOf()){out.ready=true;cls=null;out.on='';return run(n,a)}}return OWN.test(n)?once(()=>own(n,a)):once(()=>klass(n,a))},
  /* 전체를 다시 맞춘다. 화면으로 돌아왔을 때와 1분마다 */
  tick(){if(out.on)refresh();else if(team().length||left())once(async()=>{const n=await tend();if(n&&window.tkClassNew)tkClassNew()}).catch(()=>{})},
@@ -553,7 +559,7 @@ const tkZp={busy:false,say:''},tkZipNo=()=>{if(!canZip_)return '이 기기의 �
 function tkZipSection(){if(!TK_DRIVE||!SHARE_)return '';const on=SHARE_.zip(),no=on?'':tkZipNo(),row=(w,d)=>'<p class="muted"><b>'+esc(w)+'</b> '+(Object.values(d).map(esc).join(', ')||'아직 없음')+'</p>';
  return '<section class="panel" id="tkZip"><h2>자료 줄여서 저장하기</h2><p class="muted">기록이 많이 쌓여도 빨리 주고받도록 자료를 줄여서 저장합니다. 켜면 옛 버전 앱에서는 자료를 읽지 못합니다. 휴대폰 앱을 모두 새 버전으로 바꾼 뒤에 켜 주세요.</p><p class="muted">새 버전으로 연 기기</p>'+row('나',SHARE_.mineDevs())+SHARE_.team().filter(e=>SHARE_.joined[e]).map(e=>row(e,SHARE_.devs[e]||{})).join('')+'<div class="actions"><button type="button" class="soft" onclick="tkZipGo('+!on+')" '+(tkZp.busy||no?'disabled':'')+'>'+(on?'끄기':'켜기')+'</button></div><p class="muted" role="status">'+esc(tkZp.say||no||(on?'켜져 있습니다.':'꺼져 있습니다.'))+'</p></section>'}
 function tkZipDraw(){const x=document.getElementById('tkZip');if(x)x.outerHTML=tkZipSection()}
-async function tkZipGo(on){if(tkZp.busy)return;if(on&&!confirm('자료 줄여서 저장하기를 켤까요?\n\n위 목록에 없는 휴대폰이 있으면 먼저 그 휴대폰의 앱을 새 버전으로 바꿔 주세요. 옛 버전에서는 자료를 읽거나 저장하지 못합니다.\n언제든 다시 끌 수 있습니다.'))return;tkZp.busy=true;tkZp.say=on?'켜는 중…':'끄는 중…';tkZipDraw();try{await SHARE_.setZip(on);tkZp.say=''}catch(e){tkZp.say='끝내지 못했습니다. '+bhError(e)}tkZp.busy=false;tkZipDraw()}
+async function tkZipGo(on){if(tkZp.busy)return;if(on&&!confirm('자료 줄여서 저장하기를 켤까요?\n\n위 목록에 없는 휴대폰이 있으면 먼저 그 휴대폰의 앱을 새 버전으로 바꿔 주세요. 옛 버전에서는 자료를 읽거나 저장하지 못합니다.\n언제든 다시 끌 수 있습니다.'))return;tkZp.busy=true;tkZp.say=on?'켜는 중…':'끄는 중…';tkZipDraw();try{await SHARE_.setZip(on);tkZp.say=''}catch(e){tkZp.say=SHARE_.zip()===on?(on?'켰습니다.':'껐습니다.')+' 함께 쓰는 파일은 잠시 뒤 저절로 맞춥니다.':(on?'켜지 못했습니다. ':'끄지 못했습니다. ')+bhError(e)}tkZp.busy=false;tkZipDraw()}
 /* 이 기기를 목록에 올린다. 컴퓨터용은 저절로 새 버전이 되므로 하나로 적는다 */
 function tkDevNote(){if(!canZip_||!SYNC_||!SYNC_.main()||ON_WEB&&!Native.live())return;let id='web',name='컴퓨터용';if(!ON_WEB){try{id=localStorage.getItem('teuk_dev')||'';if(!/^p[0-9a-f]{8}$/.test(id))localStorage.setItem('teuk_dev',id='p'+crypto.randomUUID().slice(0,8))}catch(e){return}const m=/Android [\d.]+; ([^;)]+?)(?: Build|[;)])/.exec(navigator.userAgent);name='휴대폰 앱'+(m&&m[1].length>1?' '+m[1].trim().slice(0,30):'')}
  if(GAS_.DB.user['TK_DEV_'+id]===name)return;google.script.run.withSuccessHandler(tkZipDraw).withFailureHandler(()=>{}).tkDevSet(id,name)}
@@ -979,7 +985,7 @@ const INSTALL_URL='https://altjd0320-beep.github.io/teacher-workroom-install/';
 function installOpen(){navMore();window.open(INSTALL_URL,'_blank','noopener')}
 function navMore(){const on=$('nav').classList.toggle('open');$('nav').querySelector('.nav-more').setAttribute('aria-expanded',String(on))}
 document.addEventListener('click',e=>{if($('nav').classList.contains('open')&&!$('nav').contains(e.target)){e.preventDefault();e.stopPropagation();navMore()}},true);
-function render(){if(state.page!=='collect')state.mrOrder=state.mrAbc=null;navBar();$('content').innerHTML=state.page==='home'?home():state.page==='calendar'?calendar():state.page==='tasks'?tasks():state.page==='monthlyWork'?monthlyWorkPage():state.page==='behavior'?bhPage():state.page==='collect'?mrPage():state.page==='life'?lfPage():state.page==='shared'?sgPage():state.page==='links'?lkPage():state.page==='iep'?iepPage():state.page==='search'?searchPage():state.page==='resources'?resourcePage():state.page==='iepDemo'?iepDemoPage():settings();if(state.trial)$('content').insertAdjacentHTML('afterbegin','<p class="trial">앱 시험판 1.12입니다. 가상 자료만 넣어 주세요.</p>');tabKeep([]);if($('dayDetails').open)renderDayDetails();}
+function render(){if(state.page!=='collect')state.mrOrder=state.mrAbc=null;navBar();$('content').innerHTML=state.page==='home'?home():state.page==='calendar'?calendar():state.page==='tasks'?tasks():state.page==='monthlyWork'?monthlyWorkPage():state.page==='behavior'?bhPage():state.page==='collect'?mrPage():state.page==='life'?lfPage():state.page==='shared'?sgPage():state.page==='links'?lkPage():state.page==='iep'?iepPage():state.page==='search'?searchPage():state.page==='resources'?resourcePage():state.page==='iepDemo'?iepDemoPage():settings();if(state.trial)$('content').insertAdjacentHTML('afterbegin','<p class="trial">앱 시험판 1.13입니다. 가상 자료만 넣어 주세요.</p>');tabKeep([]);if($('dayDetails').open)renderDayDetails();}
 function go(page){const moved=state.page!==page;state.page=page;render();if(moved)window.scrollTo(0,0);tipShow()}
 /* 화면 사용법: 그 화면을 처음 열 때 한 번 띄운다. 닫기는 앱을 다시 열면 또 나오고, 다시 보지 않기는 계정에 저장한다 */
 const TIPS={'calendar-pc':['캘린더 사용법',['날짜를 누르면 일정을 추가합니다.','일정을 누르면 수정합니다.','오른쪽 버튼을 누르면 복사, 붙여넣기, 삭제가 나옵니다.','일정을 꾹 누른 뒤 끌어 놓으면 날짜가 바뀌고 바로 저장됩니다.','반복 일정은 끌어 놓은 뒤 수정 창에서 확인해 주세요.','화면에 없는 날짜로 옮길 때는 수정 창에서 날짜를 고르세요.','검색과 카테고리는 일정에만 적용됩니다.']],
